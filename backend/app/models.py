@@ -177,6 +177,9 @@ class Item(Base):
     )
     is_on_sale: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    added_on_behalf: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("0"), nullable=False
+    )
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -218,6 +221,7 @@ class Item(Base):
             "priority": self.priority.value if isinstance(self.priority, ItemPriority) else self.priority,
             "is_on_sale": bool(self.is_on_sale) if self.is_on_sale is not None else False,
             "is_archived": self.is_archived,
+            "added_on_behalf": bool(self.added_on_behalf),
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
             "is_owner": is_owner,

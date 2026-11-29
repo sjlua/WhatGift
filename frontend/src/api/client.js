@@ -139,6 +139,7 @@ export const api = {
   // Items
   getUserItems: (userId) => apiFetch(`/users/${userId}/items`),
   createItem: (payload) => apiFetch('/items', { method: 'POST', body: JSON.stringify(payload) }),
+  createItemForUser: (userId, payload) => apiFetch(`/users/${userId}/items`, { method: 'POST', body: JSON.stringify(payload) }),
   updateItem: (itemId, payload) => apiFetch(`/items/${itemId}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteItem: (itemId) => apiFetch(`/items/${itemId}`, { method: 'DELETE' }),
   scrapeLink: (url) => apiFetch('/items/scrape-link', { method: 'POST', body: JSON.stringify({ url }) }),

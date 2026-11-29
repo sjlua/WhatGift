@@ -72,6 +72,10 @@ export default function DashboardPage() {
 
   // Item form state (for editing)
   const [itemToEdit, setItemToEdit] = useState(null);
+  const [giftTargetMember, setGiftTargetMember] = useState(null);
+  const [showAddForMemberDialog, setShowAddForMemberDialog] = useState(false);
+  const [addForMemberId, setAddForMemberId] = useState('');
+  const [addForMemberName, setAddForMemberName] = useState('');
 
   // Claim modal & alerts
   const [isClaimModalOpen, setIsClaimModalOpen] = useState(false);
@@ -221,11 +225,34 @@ export default function DashboardPage() {
   const handleOpenAddItem = () => {
     triggerSelection();
     setItemToEdit(null);
+    setGiftTargetMember(null);
+    setActiveTab('add-gift');
+  };
+
+  const handleOpenAddForMember = () => {
+    triggerSelection();
+    setAddForMemberId('');
+    setAddForMemberName('');
+    setShowAddForMemberDialog(true);
+  };
+
+  const addForMember = otherMembers.find((member) => String(member.id) === addForMemberId);
+  const addForMemberConfirmed = Boolean(
+    addForMember &&
+    addForMemberName.trim().toLocaleLowerCase() === addForMember.alias.toLocaleLowerCase()
+  );
+
+  const handleConfirmAddForMember = () => {
+    if (!addForMemberConfirmed || !addForMember) return;
+    setGiftTargetMember(addForMember);
+    setItemToEdit(null);
+    setShowAddForMemberDialog(false);
     setActiveTab('add-gift');
   };
 
   const handleOpenEditItem = (item) => {
     triggerSelection();
+    setGiftTargetMember(null);
     setItemToEdit(item);
     setActiveTab('edit-gift');
   };
@@ -233,12 +260,22 @@ export default function DashboardPage() {
   const handleSaveItem = async (payload) => {
     if (itemToEdit) {
       await api.updateItem(itemToEdit.id, payload);
+    } else if (giftTargetMember) {
+      await api.createItemForUser(giftTargetMember.id, payload);
     } else {
       await api.createItem(payload);
     }
     triggerSuccess();
-    await loadItems();
-    setActiveTab(itemToEdit && !itemToEdit.is_owner ? 'family-wishes' : 'my-wishes');
+    if (giftTargetMember) {
+      setSelectedMemberId(giftTargetMember.id);
+      setShowMobileFamilyMembers(false);
+      setFamilyFilter('all');
+      setSearchQuery('');
+      setGiftTargetMember(null);
+      setActiveTab('family-wishes');
+    } else {
+      setActiveTab(itemToEdit && !itemToEdit.is_owner ? 'family-wishes' : 'my-wishes');
+    }
   };
 
   const handleDeleteItem = (target) => {
@@ -697,13 +734,15 @@ export default function DashboardPage() {
           {activeTab === 'add-gift' || activeTab === 'edit-gift' ? (
             <ItemFormView
               itemToEdit={activeTab === 'edit-gift' ? itemToEdit : null}
+              targetMember={giftTargetMember}
               onSave={handleSaveItem}
               onCancel={() => {
                 setActiveTab(itemToEdit && !itemToEdit.is_owner ? 'family-wishes' : 'my-wishes');
+                setGiftTargetMember(null);
                 triggerSelection();
               }}
               onDelete={handleDeleteItem}
-              canDelete={canDelete}
+              canDelete={canDelete || Boolean(giftTargetMember) || Boolean(itemToEdit?.added_on_behalf)}
             />
           ) : activeTab === 'settings' ? (
             /* VIEW: SETTINGS AS ENTIRE PAGE */
@@ -868,14 +907,27 @@ export default function DashboardPage() {
 
                 {/* Add Gift Button */}
                 {activeTab === 'my-wishes' && (
-                  <button
-                    type="button"
-                    onClick={handleOpenAddItem}
-                    className="inline-flex h-10 items-center gap-1.5 px-4 text-sm font-semibold text-white bg-[var(--theme-action)] hover:bg-[var(--theme-hover)] rounded-xl transition active:scale-[0.98] border-0 shrink-0 shadow-apple-sm"
-                  >
-                    <HugeiconsIcon icon={Add01Icon} size={16} />
-                    <span>Add Gift</span>
-                  </button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {otherMembers.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleOpenAddForMember}
+                        aria-label="Add a gift for a family member"
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[var(--theme-primary)] shadow-apple-sm transition hover:bg-[#F0F2F5] active:scale-[0.98] border-0 sm:w-auto sm:gap-1.5 sm:px-3 sm:text-sm sm:font-semibold dark:bg-[#242526] dark:hover:bg-[#3A3B3C]"
+                      >
+                        <HugeiconsIcon icon={UserGroupIcon} size={17} />
+                        <span className="hidden sm:inline">For family</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleOpenAddItem}
+                      className="inline-flex h-10 items-center gap-1.5 px-3 text-sm font-semibold text-white bg-[var(--theme-action)] hover:bg-[var(--theme-hover)] rounded-xl transition active:scale-[0.98] border-0 shrink-0 shadow-apple-sm sm:px-4"
+                    >
+                      <HugeiconsIcon icon={Add01Icon} size={16} />
+                      <span>Add Gift</span>
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -1193,6 +1245,60 @@ export default function DashboardPage() {
         loading={isDeletingItem}
         onConfirm={handleConfirmDeleteItem}
         onCancel={() => !isDeletingItem && setItemToDelete(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={showAddForMemberDialog}
+        title="Add a gift for someone"
+        message={
+          <div className="space-y-4 text-left">
+            <label className="block font-semibold text-[#1C1C1E] dark:text-white">
+              Family member
+              <select
+                autoFocus
+                value={addForMemberId}
+                onChange={(event) => {
+                  setAddForMemberId(event.target.value);
+                  setAddForMemberName('');
+                }}
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#E5E5EA] bg-white px-3 text-sm font-normal text-[#1C1C1E] focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 dark:border-[#38383A] dark:bg-[#2C2C2E] dark:text-white"
+              >
+                <option value="">Choose a family member</option>
+                {otherMembers.map((member) => (
+                  <option key={member.id} value={member.id}>{member.alias}</option>
+                ))}
+              </select>
+            </label>
+            {addForMember && (
+              <>
+                <p className="text-sm text-[#1C1C1E] dark:text-white">
+                  Do you want to add a gift to <strong>{addForMember.alias}'s wishlist?</strong>
+                </p>
+                <label className="block font-semibold text-[#1C1C1E] dark:text-white">
+                  Type {addForMember.alias} to confirm
+                  <input
+                    type="text"
+                    value={addForMemberName}
+                    onChange={(event) => setAddForMemberName(event.target.value)}
+                    autoComplete="off"
+                    autoCapitalize="words"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#E5E5EA] bg-white px-3 text-sm font-normal text-[#1C1C1E] focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 dark:border-[#38383A] dark:bg-[#2C2C2E] dark:text-white"
+                  />
+                </label>
+              </>
+            )}
+          </div>
+        }
+        confirmText="Continue"
+        cancelText="Cancel"
+        isDestructive={false}
+        confirmDisabled={!addForMemberConfirmed}
+        onConfirm={handleConfirmAddForMember}
+        onCancel={() => {
+          setShowAddForMemberDialog(false);
+          setAddForMemberId('');
+          setAddForMemberName('');
+        }}
       />
 
       {/* In-App Native Notice Dialog */}

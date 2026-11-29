@@ -325,6 +325,7 @@ def test_item_deletion_and_family_setting(client):
     assert setup_resp.status_code == 201
     parent_token = setup_resp.json()["access_token"]
     parent_headers = {"Authorization": f"Bearer {parent_token}"}
+    parent_id = setup_resp.json()["user"]["id"]
     assert setup_resp.json()["family"]["allow_item_deletion"] is True
 
     # Check current family endpoint
@@ -401,6 +402,47 @@ def test_item_deletion_and_family_setting(client):
     # Verify item is still present
     kid_items_still = client.get(f"/api/users/{kid_id}/items", headers=kid_headers).json()
     assert len(kid_items_still) == 1
+
+    # A family member can add a gift for another member, who can always delete it.
+    delegated_item = client.post(
+        f"/api/users/{parent_id}/items",
+        headers=kid_headers,
+        json={"title": "Hand-picked book", "price": 20.0},
+    )
+    assert delegated_item.status_code == 201
+    delegated_item_id = delegated_item.json()["id"]
+    assert delegated_item.json()["user_id"] == parent_id
+    assert delegated_item.json()["added_on_behalf"] is True
+
+    delegated_delete_by_child = client.delete(
+        f"/api/items/{delegated_item_id}",
+        headers=kid_headers,
+    )
+    assert delegated_delete_by_child.status_code == 403
+    delegated_delete_by_owner = client.delete(
+        f"/api/items/{delegated_item_id}",
+        headers=parent_headers,
+    )
+    assert delegated_delete_by_owner.status_code == 204
+
+    self_target_item = client.post(
+        f"/api/users/{kid_id}/items",
+        headers=kid_headers,
+        json={"title": "My own gift", "price": 5.0},
+    )
+    assert self_target_item.status_code == 400
+
+    other_family = client.post(
+        "/api/families",
+        json={"name": "Other Family", "family_code": "OTHER-2026", "admin_alias": "Other"},
+    )
+    other_member_id = other_family.json()["user"]["id"]
+    cross_family_item = client.post(
+        f"/api/users/{other_member_id}/items",
+        headers=kid_headers,
+        json={"title": "Outside the family", "price": 5.0},
+    )
+    assert cross_family_item.status_code == 403
 
     # Non-admin Kid attempts to turn allow_item_deletion back on -> must fail with 403
     kid_fam_update = client.put(

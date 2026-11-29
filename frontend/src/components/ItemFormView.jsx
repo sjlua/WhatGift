@@ -28,6 +28,7 @@ const PRIORITIES = [
 
 export default function ItemFormView({
   itemToEdit,
+  targetMember,
   onSave,
   onCancel,
   onDelete,
@@ -215,11 +216,13 @@ export default function ItemFormView({
       <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#E4E6EB] dark:border-[#3A3B3C]">
         <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-bold text-[#050505] dark:text-[#E4E6EB] tracking-tight">
-            {itemToEdit ? `Edit "${itemToEdit.title}"` : 'Add New Gift'}
+            {itemToEdit ? `Edit "${itemToEdit.title}"` : targetMember ? `Add a Gift for ${targetMember.alias}` : 'Add New Gift'}
           </h1>
           <p className="text-xs sm:text-sm text-[#65676B] dark:text-[#B0B3B8] mt-0.5">
             {itemToEdit
               ? 'Update the price, store links, notes, or priority of this gift'
+              : targetMember
+                ? `Add a gift to ${targetMember.alias}'s wishlist. They can always remove it from their list.`
               : 'Add an item to your wishlist with store links, photos, and approximate prices'}
           </p>
         </div>
@@ -614,7 +617,9 @@ export default function ItemFormView({
         isOpen={showConfirmAddDialog}
         title="Add Gift to Wishlist"
         message={
-          canDelete
+          targetMember
+            ? `Add this gift to ${targetMember.alias}'s wishlist? They can always delete it, even when family deletion is turned off.`
+            : canDelete
             ? 'Add this gift to your wishlist for family members to view and coordinate claims?'
             : 'Adding an item to your wishlist cannot be deleted once added because item deletion is turned off in your family settings.'
         }

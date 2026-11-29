@@ -57,6 +57,9 @@ async def lifespan(app: FastAPI):
             if item_cols and "is_on_sale" not in item_cols:
                 conn.exec_driver_sql("ALTER TABLE items ADD COLUMN is_on_sale BOOLEAN DEFAULT 0")
                 conn.commit()
+            if item_cols and "added_on_behalf" not in item_cols:
+                conn.exec_driver_sql("ALTER TABLE items ADD COLUMN added_on_behalf BOOLEAN NOT NULL DEFAULT 0")
+                conn.commit()
             fam_cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(families)").fetchall()]
             if fam_cols and "allow_item_deletion" not in fam_cols:
                 conn.exec_driver_sql("ALTER TABLE families ADD COLUMN allow_item_deletion BOOLEAN DEFAULT 1")

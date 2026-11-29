@@ -45,6 +45,7 @@ export default function WishlistCard({
 
   const isOwner = item.is_owner;
   const claim = item.claim;
+  const canDeleteItem = canDelete || (isOwner && item.added_on_behalf);
 
   const isBought = claim?.status === 'bought' || claim?.status === 'purchased';
   const priorityBadge = PRIORITY_BADGES[item.priority?.toLowerCase()] ?? PRIORITY_BADGES.medium;
@@ -179,13 +180,13 @@ export default function WishlistCard({
                   triggerLight();
                   onEdit(item);
                 }}
-                className={`${canDelete && onDelete ? 'flex-1 rounded-tl-[17px] rounded-tr-none' : 'w-full rounded-t-[17px]'} inline-flex min-h-14 items-center justify-center gap-2 bg-[#E4E6EB] px-3 text-base font-semibold text-[#1C1C1E] transition hover:bg-[#D8DADF] active:scale-[0.98] dark:bg-[#3A3B3C] dark:text-white dark:hover:bg-[#4E4F50]`}
+                className={`${canDeleteItem && onDelete ? 'flex-1 rounded-tl-[17px] rounded-tr-none' : 'w-full rounded-t-[17px]'} inline-flex min-h-14 items-center justify-center gap-2 bg-[#E4E6EB] px-3 text-base font-semibold text-[#1C1C1E] transition hover:bg-[#D8DADF] active:scale-[0.98] dark:bg-[#3A3B3C] dark:text-white dark:hover:bg-[#4E4F50]`}
               >
                 <HugeiconsIcon icon={PencilEdit02Icon} size={19} />
                 <span>Edit</span>
               </button>
 
-              {canDelete && onDelete && (
+              {canDeleteItem && onDelete && (
                 <button
                   type="button"
                   onClick={(e) => {

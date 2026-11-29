@@ -198,6 +198,7 @@ class ItemResponse(BaseModel):
     priority: ItemPriority
     is_on_sale: bool = False
     is_archived: bool
+    added_on_behalf: bool = False
     created_at: datetime
     updated_at: Optional[datetime] = None
     

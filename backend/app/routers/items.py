@@ -125,8 +125,42 @@ def create_wishlist_item(
     """
     Add a new item to the authenticated user's wishlist.
     """
+    return _create_wishlist_item(payload, current_user, current_user, db)
+
+
+@router.post("/users/{user_id}/items", response_model=ItemResponse, status_code=status.HTTP_201_CREATED)
+def create_wishlist_item_for_member(
+    user_id: int,
+    payload: ItemCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Add an item to another member's wishlist within the authenticated user's family."""
+    target_user = db.query(User).filter(User.id == user_id).first()
+    if not target_user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if target_user.family_id != current_user.family_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only add gifts to wishlists in your family circle",
+        )
+    if target_user.id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Use your own wishlist to add a gift for yourself",
+        )
+
+    return _create_wishlist_item(payload, target_user, current_user, db)
+
+
+def _create_wishlist_item(
+    payload: ItemCreate,
+    target_user: User,
+    current_user: User,
+    db: Session,
+):
     item = Item(
-        user_id=current_user.id,
+        user_id=target_user.id,
         title=payload.title.strip(),
         description=payload.description.strip() if payload.description else None,
         url=sanitize_url(payload.url) if payload.url else None,
@@ -135,6 +169,7 @@ def create_wishlist_item(
         price=payload.price,
         priority=payload.priority,
         is_on_sale=payload.is_on_sale,
+        added_on_behalf=target_user.id != current_user.id,
     )
     db.add(item)
     db.commit()
@@ -202,7 +237,14 @@ def delete_wishlist_item(
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
 
-    if item.user_id != current_user.id and not current_user.is_admin:
+    if item.owner.family_id != current_user.family_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cannot delete items outside of your family circle",
+        )
+
+    is_owner = item.user_id == current_user.id
+    if not is_owner and not current_user.is_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You can only delete your own items",
@@ -210,7 +252,7 @@ def delete_wishlist_item(
 
     # Check if item deletion is enabled in family settings
     family = db.query(Family).filter(Family.id == current_user.family_id).first()
-    if family and not family.allow_item_deletion:
+    if family and not family.allow_item_deletion and not (is_owner and item.added_on_behalf):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Item deletion has been disabled for this family.",
