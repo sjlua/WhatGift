@@ -139,7 +139,9 @@ export default function DashboardPage() {
 
   const isMobileMemberList = !isDesktop && activeTab === 'family-wishes' && showMobileFamilyMembers;
   const targetUserId = activeTab === 'my-wishes' ? user.id : isMobileMemberList ? null : selectedMemberId;
-  const items = itemsOwnerId === targetUserId ? storedItems : [];
+  const itemsMatchTarget = itemsOwnerId === targetUserId;
+  const items = itemsMatchTarget ? storedItems : [];
+  const isLoadingItems = loading || (targetUserId !== null && !itemsMatchTarget);
 
   // Load wishlist items whenever activeTab or selectedMemberId changes
   const itemsRequestId = useRef(0);
@@ -185,6 +187,8 @@ export default function DashboardPage() {
       }
     }
   };
+  const loadItemsRef = useRef(loadItems);
+  loadItemsRef.current = loadItems;
 
   useEffect(() => {
     loadItems();
@@ -201,7 +205,7 @@ export default function DashboardPage() {
     rescanInFlight.current = true;
     try {
       await api.rescanImages();
-      await loadItems();
+      await loadItemsRef.current();
     } catch (err) {
       console.warn('Wishlist image rescan failed:', err);
     } finally {
@@ -300,7 +304,7 @@ export default function DashboardPage() {
         setActiveTab('my-wishes');
         setItemToEdit(null);
       }
-      await loadItems();
+      await loadItemsRef.current();
       await refreshFamily();
     } catch (err) {
       setAlertMessage(err.message || 'Failed to delete item');
@@ -323,14 +327,14 @@ export default function DashboardPage() {
       await api.claimItem(itemId, payload);
     }
     triggerSuccess();
-    await loadItems();
+    await loadItemsRef.current();
     await refreshFamily();
   };
 
   const handleReleaseClaim = async (itemId) => {
     await api.unclaimItem(itemId);
     triggerWarning();
-    await loadItems();
+    await loadItemsRef.current();
     await refreshFamily();
   };
 
@@ -348,7 +352,7 @@ export default function DashboardPage() {
         await api.claimItem(itemId, { status });
       }
       triggerSuccess();
-      await loadItems();
+      await loadItemsRef.current();
       await refreshFamily();
     } catch (err) {
       setAlertMessage(err.message || 'Failed to mark gift');
@@ -356,7 +360,7 @@ export default function DashboardPage() {
   };
 
   const handleWishlistReset = () => {
-    loadItems();
+    loadItemsRef.current();
     refreshFamily();
     setMemberItemCounts({});
     setMemberClaimStatuses({});
@@ -1015,7 +1019,11 @@ export default function DashboardPage() {
               )}
 
               {/* Grid Content */}
-              {loading ? (
+              {error ? (
+                <div role="alert" className="py-12 text-center text-sm text-[#FF3B30]">
+                  {error}
+                </div>
+              ) : isLoadingItems ? (
                 <div className="py-20 text-center text-[#65676B] dark:text-[#B0B3B8] text-sm flex flex-col items-center gap-3">
                   <div className="w-6 h-6 border-2 border-[var(--theme-primary)] border-t-transparent rounded-full animate-spin" />
                   <span>Loading gifts...</span>
