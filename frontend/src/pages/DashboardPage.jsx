@@ -65,7 +65,8 @@ export default function DashboardPage() {
   const [showMobileFamilyMembers, setShowMobileFamilyMembers] = useState(false);
   const [familyFilter, setFamilyFilter] = useState('all'); // 'all' | 'available' | 'claimed'
   const [wishlistSort, setWishlistSort] = useState('alphabetical');
-  const [items, setItems] = useState([]);
+  const [storedItems, setStoredItems] = useState([]);
+  const [itemsOwnerId, setItemsOwnerId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -136,6 +137,10 @@ export default function DashboardPage() {
     setTimeout(() => setCopiedSidebarLink(false), 2000);
   };
 
+  const isMobileMemberList = !isDesktop && activeTab === 'family-wishes' && showMobileFamilyMembers;
+  const targetUserId = activeTab === 'my-wishes' ? user.id : isMobileMemberList ? null : selectedMemberId;
+  const items = itemsOwnerId === targetUserId ? storedItems : [];
+
   // Load wishlist items whenever activeTab or selectedMemberId changes
   const itemsRequestId = useRef(0);
   const loadItems = async () => {
@@ -144,10 +149,9 @@ export default function DashboardPage() {
       setLoading(false);
       return;
     }
-    const isMobileMemberList = !isDesktop && activeTab === 'family-wishes' && showMobileFamilyMembers;
-    const targetUserId = activeTab === 'my-wishes' ? user.id : isMobileMemberList ? null : selectedMemberId;
     if (!targetUserId) {
-      setItems([]);
+      setStoredItems([]);
+      setItemsOwnerId(null);
       setLoading(false);
       return;
     }
@@ -157,7 +161,8 @@ export default function DashboardPage() {
     try {
       const data = await api.getUserItems(targetUserId);
       if (requestId !== itemsRequestId.current) return;
-      setItems(data);
+      setStoredItems(data);
+      setItemsOwnerId(targetUserId);
       setMemberItemCounts((prev) => ({ ...prev, [targetUserId]: data.length }));
 
       if (targetUserId !== user.id) {
@@ -183,7 +188,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     loadItems();
-  }, [activeTab, selectedMemberId, isDesktop, showMobileFamilyMembers]);
+  }, [activeTab, selectedMemberId, isDesktop, showMobileFamilyMembers, user?.id, family?.id]);
 
   // Re-scrape stored retailer links whenever the app reconnects or becomes active,
   // so improved parsers can backfill images already saved in wishlists.
