@@ -74,9 +74,6 @@ export default function DashboardPage() {
   // Item form state (for editing)
   const [itemToEdit, setItemToEdit] = useState(null);
   const [giftTargetMember, setGiftTargetMember] = useState(null);
-  const [showAddForMemberDialog, setShowAddForMemberDialog] = useState(false);
-  const [addForMemberId, setAddForMemberId] = useState('');
-  const [addForMemberName, setAddForMemberName] = useState('');
 
   // Claim modal & alerts
   const [isClaimModalOpen, setIsClaimModalOpen] = useState(false);
@@ -238,24 +235,11 @@ export default function DashboardPage() {
     setActiveTab('add-gift');
   };
 
-  const handleOpenAddForMember = () => {
+  const handleOpenAddForMember = (member) => {
+    if (!member) return;
     triggerSelection();
-    setAddForMemberId('');
-    setAddForMemberName('');
-    setShowAddForMemberDialog(true);
-  };
-
-  const addForMember = otherMembers.find((member) => String(member.id) === addForMemberId);
-  const addForMemberConfirmed = Boolean(
-    addForMember &&
-    addForMemberName.trim().toLocaleLowerCase() === addForMember.alias.toLocaleLowerCase()
-  );
-
-  const handleConfirmAddForMember = () => {
-    if (!addForMemberConfirmed || !addForMember) return;
-    setGiftTargetMember(addForMember);
     setItemToEdit(null);
-    setShowAddForMemberDialog(false);
+    setGiftTargetMember(member);
     setActiveTab('add-gift');
   };
 
@@ -914,28 +898,30 @@ export default function DashboardPage() {
                   )}
                 </div>
 
-                {/* Add Gift Button */}
-                {activeTab === 'my-wishes' && (
+                {/* Keep the add action in the wishlist it will update. */}
+                {(activeTab === 'my-wishes' || (activeTab === 'family-wishes' && activeSelectedMember)) && (
                   <div className="flex shrink-0 items-center gap-2">
-                    {otherMembers.length > 0 && (
+                    {activeTab === 'my-wishes' ? (
                       <button
                         type="button"
-                        onClick={handleOpenAddForMember}
-                        aria-label="Add a gift for a family member"
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[var(--theme-primary)] shadow-apple-sm transition hover:bg-[#F0F2F5] active:scale-[0.98] border-0 sm:w-auto sm:gap-1.5 sm:px-3 sm:text-sm sm:font-semibold dark:bg-[#242526] dark:hover:bg-[#3A3B3C]"
+                        onClick={handleOpenAddItem}
+                        className="inline-flex h-10 items-center gap-1.5 px-3 text-sm font-semibold text-white bg-[var(--theme-action)] hover:bg-[var(--theme-hover)] rounded-xl transition active:scale-[0.98] border-0 shrink-0 shadow-apple-sm sm:px-4"
                       >
-                        <HugeiconsIcon icon={UserGroupIcon} size={17} />
-                        <span className="hidden sm:inline">For family</span>
+                        <HugeiconsIcon icon={Add01Icon} size={16} />
+                        <span>Add Gift</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenAddForMember(activeSelectedMember)}
+                        aria-label={`Add a gift to ${activeSelectedMember.alias}'s wishlist`}
+                        className="inline-flex h-10 items-center gap-1.5 px-3 text-sm font-semibold text-white bg-[var(--theme-action)] hover:bg-[var(--theme-hover)] rounded-xl transition active:scale-[0.98] border-0 shrink-0 shadow-apple-sm sm:px-4"
+                      >
+                        <HugeiconsIcon icon={Add01Icon} size={16} />
+                        <span className="hidden sm:inline">Add for {activeSelectedMember.alias}</span>
+                        <span className="sm:hidden">Add Gift</span>
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={handleOpenAddItem}
-                      className="inline-flex h-10 items-center gap-1.5 px-3 text-sm font-semibold text-white bg-[var(--theme-action)] hover:bg-[var(--theme-hover)] rounded-xl transition active:scale-[0.98] border-0 shrink-0 shadow-apple-sm sm:px-4"
-                    >
-                      <HugeiconsIcon icon={Add01Icon} size={16} />
-                      <span>Add Gift</span>
-                    </button>
                   </div>
                 )}
               </div>
@@ -1258,60 +1244,6 @@ export default function DashboardPage() {
         loading={isDeletingItem}
         onConfirm={handleConfirmDeleteItem}
         onCancel={() => !isDeletingItem && setItemToDelete(null)}
-      />
-
-      <ConfirmDialog
-        isOpen={showAddForMemberDialog}
-        title="Add a gift for someone"
-        message={
-          <div className="space-y-4 text-left">
-            <label className="block font-semibold text-[#1C1C1E] dark:text-white">
-              Family member
-              <select
-                autoFocus
-                value={addForMemberId}
-                onChange={(event) => {
-                  setAddForMemberId(event.target.value);
-                  setAddForMemberName('');
-                }}
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#E5E5EA] bg-white px-3 text-sm font-normal text-[#1C1C1E] focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 dark:border-[#38383A] dark:bg-[#2C2C2E] dark:text-white"
-              >
-                <option value="">Choose a family member</option>
-                {otherMembers.map((member) => (
-                  <option key={member.id} value={member.id}>{member.alias}</option>
-                ))}
-              </select>
-            </label>
-            {addForMember && (
-              <>
-                <p className="text-sm text-[#1C1C1E] dark:text-white">
-                  Do you want to add a gift to <strong>{addForMember.alias}'s wishlist?</strong>
-                </p>
-                <label className="block font-semibold text-[#1C1C1E] dark:text-white">
-                  Type {addForMember.alias} to confirm
-                  <input
-                    type="text"
-                    value={addForMemberName}
-                    onChange={(event) => setAddForMemberName(event.target.value)}
-                    autoComplete="off"
-                    autoCapitalize="words"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#E5E5EA] bg-white px-3 text-sm font-normal text-[#1C1C1E] focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 dark:border-[#38383A] dark:bg-[#2C2C2E] dark:text-white"
-                  />
-                </label>
-              </>
-            )}
-          </div>
-        }
-        confirmText="Continue"
-        cancelText="Cancel"
-        isDestructive={false}
-        confirmDisabled={!addForMemberConfirmed}
-        onConfirm={handleConfirmAddForMember}
-        onCancel={() => {
-          setShowAddForMemberDialog(false);
-          setAddForMemberId('');
-          setAddForMemberName('');
-        }}
       />
 
       {/* In-App Native Notice Dialog */}
