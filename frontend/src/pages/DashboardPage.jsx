@@ -74,6 +74,9 @@ export default function DashboardPage() {
   // Item form state (for editing)
   const [itemToEdit, setItemToEdit] = useState(null);
   const [giftTargetMember, setGiftTargetMember] = useState(null);
+  const [memberToAddGiftFor, setMemberToAddGiftFor] = useState(null);
+  const [addForMemberName, setAddForMemberName] = useState('');
+  const [showAddForMemberDialog, setShowAddForMemberDialog] = useState(false);
 
   // Claim modal & alerts
   const [isClaimModalOpen, setIsClaimModalOpen] = useState(false);
@@ -239,7 +242,22 @@ export default function DashboardPage() {
     if (!member) return;
     triggerSelection();
     setItemToEdit(null);
-    setGiftTargetMember(member);
+    setMemberToAddGiftFor(member);
+    setAddForMemberName('');
+    setShowAddForMemberDialog(true);
+  };
+
+  const addForMemberConfirmed = Boolean(
+    memberToAddGiftFor &&
+    addForMemberName.trim().toLocaleLowerCase() === memberToAddGiftFor.alias.toLocaleLowerCase()
+  );
+
+  const handleConfirmAddForMember = () => {
+    if (!addForMemberConfirmed || !memberToAddGiftFor) return;
+    setGiftTargetMember(memberToAddGiftFor);
+    setMemberToAddGiftFor(null);
+    setAddForMemberName('');
+    setShowAddForMemberDialog(false);
     setActiveTab('add-gift');
   };
 
@@ -1244,6 +1262,41 @@ export default function DashboardPage() {
         loading={isDeletingItem}
         onConfirm={handleConfirmDeleteItem}
         onCancel={() => !isDeletingItem && setItemToDelete(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={showAddForMemberDialog}
+        title={`Add a gift to ${memberToAddGiftFor?.alias || "this member"}'s wishlist?`}
+        message={
+          <div className="space-y-3 text-left">
+            <p className="text-sm text-[#1C1C1E] dark:text-white">
+              This gift will go to {memberToAddGiftFor?.alias || 'this member'}, not your wishlist.
+              Type their name to continue.
+            </p>
+            <label className="block font-semibold text-[#1C1C1E] dark:text-white">
+              Type {memberToAddGiftFor?.alias || 'their name'} to confirm
+              <input
+                type="text"
+                value={addForMemberName}
+                onChange={(event) => setAddForMemberName(event.target.value)}
+                autoFocus
+                autoComplete="off"
+                autoCapitalize="words"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#E5E5EA] bg-white px-3 text-sm font-normal text-[#1C1C1E] focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 dark:border-[#38383A] dark:bg-[#2C2C2E] dark:text-white"
+              />
+            </label>
+          </div>
+        }
+        confirmText="Continue"
+        cancelText="Cancel"
+        isDestructive={false}
+        confirmDisabled={!addForMemberConfirmed}
+        onConfirm={handleConfirmAddForMember}
+        onCancel={() => {
+          setShowAddForMemberDialog(false);
+          setMemberToAddGiftFor(null);
+          setAddForMemberName('');
+        }}
       />
 
       {/* In-App Native Notice Dialog */}
