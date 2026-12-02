@@ -64,7 +64,7 @@ export default function DashboardPage() {
   const [selectedMemberId, setSelectedMemberId] = useState(null);
   const [showMobileFamilyMembers, setShowMobileFamilyMembers] = useState(false);
   const [familyFilter, setFamilyFilter] = useState('all'); // 'all' | 'available' | 'claimed'
-  const [wishlistSort, setWishlistSort] = useState('alphabetical');
+  const [wishlistSort, setWishlistSort] = useState('priority');
   const [storedItems, setStoredItems] = useState([]);
   const [itemsOwnerId, setItemsOwnerId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -391,6 +391,14 @@ export default function DashboardPage() {
   });
 
   const displayedItems = [...(activeTab === 'family-wishes' ? displayedFamilyItems : searchFiltered)].sort((a, b) => {
+    if (wishlistSort === 'priority') {
+      const priorityOrder = { high: 0, medium: 1, low: 2 };
+      const aPriority = priorityOrder[a.priority?.toLowerCase()] ?? priorityOrder.medium;
+      const bPriority = priorityOrder[b.priority?.toLowerCase()] ?? priorityOrder.medium;
+
+      if (aPriority !== bPriority) return aPriority - bPriority;
+    }
+
     if (wishlistSort === 'price-ascending' || wishlistSort === 'price-descending') {
       const aPrice = a.price == null ? null : Number(a.price);
       const bPrice = b.price == null ? null : Number(b.price);
@@ -1008,6 +1016,7 @@ export default function DashboardPage() {
                       }}
                       className="h-full w-full appearance-none bg-transparent text-[13px] font-semibold text-inherit focus:ring-0"
                     >
+                      <option value="priority">Priority: High to Low</option>
                       <option value="alphabetical">Alphabetical</option>
                       <option value="price-ascending">Price: Low to High</option>
                       <option value="price-descending">Price: High to Low</option>
